@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ML Mastery — Expert Reference &amp; Research Companion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+</head>
+<body data-page="core">
+  <div class="app-shell qa-collapsed" id="app-shell">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn" id="toggle-sidebar-btn" title="Toggle Table of Contents" aria-label="Toggle Table of Contents">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand">
+          <span class="brand-mark">∇</span>
+          <div>
+            <div class="brand-title">ML Mastery</div>
+            <div class="brand-sub">Mathematical &amp; Systems Reference for Practitioners</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="page-switcher" role="navigation" aria-label="Curriculum depth">
+          <a href="index.html" class="page-switch-pill active">Core Guide</a>
+          <a href="advanced.html" class="page-switch-pill">Advanced Math &amp; Theory</a>
+        </div>
+        <div class="progress-pill" id="reading-progress-pill" title="Sections marked studied">
+          <span id="progress-text">0 / 0 studied</span>
+          <div class="progress-bar-track"><div class="progress-bar-fill" id="progress-bar-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span class="status-dot-pill" id="topbar-mode-pill" title="Persistence and Q&A backend status">
+          <span class="dot"></span>
+          <span id="topbar-mode-label">Detecting mode…</span>
+        </span>
+        <button class="btn-outline-xs hidden" id="resume-sync-btn" type="button" title="One-click re-enable automatic saving to qa-logs/">Resume Auto-Sync</button>
+        <button class="icon-btn" id="theme-toggle-btn" title="Toggle light/dark theme" aria-label="Toggle theme">
+          <svg class="sun-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg class="moon-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn-primary-sm" id="toggle-qa-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Follow-Up Q&amp;A</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Quick Clickable Module Strip + Dropdown Popover -->
+    <nav class="module-strip" id="module-strip" aria-label="Quick module navigation"></nav>
+    <div class="module-dropdown hidden" id="module-dropdown" role="menu"></div>
+
+    <!-- Main 3-Pane Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar: Navigation -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-search-wrap">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="toc-search" placeholder="Filter topics, equations, terms…" aria-label="Filter topics" />
+        </div>
+        <nav class="toc-nav" id="toc-list" aria-label="Table of contents"></nav>
+      </aside>
+
+      <!-- Center Column: Technical Content -->
+      <main class="reader-pane" id="reader-pane">
+        <div class="reader-container">
+          <section class="hero-card">
+            <div class="hero-eyebrow">ML Engineering Reference · Conceptual Intuition, Essential Math &amp; Production Practice</div>
+            <h1>Machine Learning, Statistical Inference, Foundation Models &amp; Computational Biology</h1>
+            <p class="hero-lead">
+              Built for mid-to-senior ML engineers and researchers. Every section leads with clear conceptual intuition, essential formulas, failure modes, and modern architectures—while deeper statistical proofs and uncommon theory live on the <a href="advanced.html">Advanced Math &amp; Theory</a> companion page.
+            </p>
+            <div class="hero-meta-grid">
+              <div class="hero-stat"><strong id="stat-modules">7</strong><span>Modules</span></div>
+              <div class="hero-stat"><strong id="stat-sections">22</strong><span>Deep Dives</span></div>
+              <div class="hero-stat"><strong id="stat-labs">9</strong><span>Interactive Labs</span></div>
+              <div class="hero-stat"><strong>Live</strong><span>Web-Grounded Q&amp;A</span></div>
+            </div>
+          </section>
+
+          <div id="articles-root"></div>
+
+          <footer class="reader-footer">
+            <p>End of v1 reference curriculum. Use <strong>Ask AI</strong> on any section or highlight text to launch a web-grounded follow-up thread saved in <code>qa-logs/</code>.</p>
+          </footer>
+        </div>
+      </main>
+
+      <!-- Right Collapsible Drawer: Follow-Up Q&A (Gemini + Google Search) -->
+      <aside class="qa-drawer" id="qa-drawer" aria-label="Follow-up Q&A assistant">
+        <div class="qa-header">
+          <div class="qa-header-title">
+            <span class="qa-spark">✦</span>
+            <div>
+              <div class="qa-title">Research Q&amp;A</div>
+              <div class="qa-subtitle" id="qa-persistence-status">Initializing…</div>
+            </div>
+          </div>
+          <div class="qa-header-actions">
+            <button class="icon-btn" id="qa-new-thread-btn" title="Start new thread">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button class="icon-btn" id="qa-close-btn" title="Close drawer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="qa-tabs" role="tablist">
+          <button class="qa-tab active" data-tab="chat" role="tab">Chat</button>
+          <button class="qa-tab" data-tab="logs" role="tab">Saved Logs <span class="badge-count" id="logs-count-badge">0</span></button>
+          <button class="qa-tab" data-tab="settings" role="tab">Settings</button>
+        </div>
+
+        <!-- Tab 1: Chat -->
+        <div class="qa-tab-panel active" id="tab-chat">
+          <div class="qa-mode-bar" role="group" aria-label="Q&A connection mode">
+            <button type="button" class="qa-mode-btn active" data-qa-mode="web">Web UI (Free · No Key)</button>
+            <button type="button" class="qa-mode-btn" data-qa-mode="api">API Mode</button>
+          </div>
+
+          <div class="qa-context-bar" id="qa-context-bar">
+            <div class="qa-context-chip" id="qa-context-chip">
+              <span class="ctx-label">Context:</span>
+              <span class="ctx-value" id="qa-context-value">General ML Study</span>
+              <button class="ctx-clear" id="qa-context-clear" title="Clear section context">×</button>
+            </div>
+            <label class="flag-toggle" title="Mark this thread so the next agent update folds it into the webpage">
+              <input type="checkbox" id="qa-flag-update" checked />
+              <span>Flag for webpage update</span>
+            </label>
+          </div>
+
+          <div class="qa-quote-preview hidden" id="qa-quote-preview">
+            <div class="quote-header">
+              <span>Highlighted Passage</span>
+              <button id="qa-quote-clear" type="button">×</button>
+            </div>
+            <blockquote id="qa-quote-text"></blockquote>
+          </div>
+
+          <div class="qa-messages" id="qa-messages">
+            <div class="qa-empty-state">
+              <div class="empty-icon">∇✦</div>
+              <h4>Ask an Expert Follow-Up</h4>
+              <p>Ask deep mathematical, algorithmic, or recent-paper questions. Responses use <strong>Gemini + Google Search grounding</strong> and render full LaTeX and source citations.</p>
+              <div class="quick-prompts">
+                <button class="quick-prompt-btn" data-prompt="Compare Muon vs. AdamW on weight matrix conditioning and memory overhead in 2025-2026 LLM pretraining.">Muon vs. AdamW in LLMs</button>
+                <button class="quick-prompt-btn" data-prompt="Derive why DeepSeek MLA reduces KV-cache memory via low-rank joint compression and decoupled RoPE.">DeepSeek MLA KV compression</button>
+                <button class="quick-prompt-btn" data-prompt="What are the newest benchmarks and failure modes of AlphaFold 3 vs Boltz-1/Chai-1 on antibody-antigen docking?">AF3 vs Boltz-1 / Chai-1</button>
+              </div>
+            </div>
+          </div>
+
+          <form class="qa-composer" id="qa-form">
+            <div id="qa-api-controls" class="hidden">
+              <div class="qa-controls-row">
+                <label class="grounding-toggle" title="Enable Google Search grounding for up-to-date papers and online references">
+                  <input type="checkbox" id="qa-web-search" checked />
+                  <span class="toggle-pill"></span>
+                  <span>Google Search</span>
+                </label>
+                <select id="qa-model" aria-label="Gemini model">
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Free · Fast)</option>
+                  <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Free · Lite)</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash (Free · Stronger)</option>
+                  <option value="gemini-3.6-flash">gemini-3.6-flash (Free)</option>
+                  <option value="gemini-3-flash-preview">gemini-3-flash-preview (Free)</option>
+                  <option value="custom">Custom model…</option>
+                </select>
+              </div>
+              <input type="text" id="qa-custom-model" class="hidden custom-model-input" placeholder="Enter model ID (e.g. gemini-3.8-flash)" />
+            </div>
+
+            <div class="qa-input-wrap">
+              <textarea id="qa-input" rows="3" placeholder="Ask a follow-up question… (Ctrl+Enter to send)"></textarea>
+              <button type="submit" class="btn-send" id="qa-send-btn" title="Send (Ctrl+Enter)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+            </div>
+
+            <div id="qa-web-controls" class="qa-web-controls">
+              <div class="qa-web-actions">
+                <button type="button" class="btn-primary-sm" id="qa-open-gemini" title="Copy context-rich prompt & open Gemini web UI">✦ Copy &amp; Open Gemini ↗</button>
+                <button type="button" class="btn-outline-xs" id="qa-open-perplexity" title="Open Perplexity with this prompt">Perplexity ↗</button>
+                <button type="button" class="btn-outline-xs" id="qa-open-chatgpt" title="Open ChatGPT with this prompt">ChatGPT ↗</button>
+                <button type="button" class="btn-outline-xs" id="qa-copy-prompt" title="Copy prompt only">Copy Prompt</button>
+              </div>
+              <div class="qa-web-toast hidden" id="qa-web-toast"></div>
+              <details class="qa-paste-details" id="qa-paste-details">
+                <summary>Paste AI Answer to Save in Thread &amp; <code>qa-logs/</code></summary>
+                <div class="qa-paste-panel" id="qa-paste-panel">
+                  <textarea id="qa-paste-answer" rows="3" placeholder="Paste Gemini's reply here (Markdown &amp; LaTeX supported)…"></textarea>
+                  <input type="text" id="qa-paste-sources" placeholder="Optional source URLs (comma-separated)…" />
+                  <button type="button" class="btn-primary-sm" id="qa-save-pasted-btn">Save Answer to Thread &amp; Log</button>
+                </div>
+              </details>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tab 2: Saved Q&A Logs -->
+        <div class="qa-tab-panel" id="tab-logs">
+          <div class="logs-toolbar">
+            <div class="logs-filters">
+              <button class="filter-chip active" data-filter="all">All</button>
+              <button class="filter-chip" data-filter="feedback">Feedback</button>
+              <button class="filter-chip" data-filter="flagged">Flagged</button>
+              <button class="filter-chip" data-filter="unmerged">Unmerged</button>
+            </div>
+            <div class="logs-export-actions">
+              <button class="btn-outline-xs" id="connect-folder-btn" title="In static file:// mode, sync directly to qa-logs/ folder">Sync Folder</button>
+              <button class="btn-outline-xs" id="export-md-btn">Export .md</button>
+              <button class="btn-outline-xs" id="export-json-btn">Export .json</button>
+            </div>
+          </div>
+          <div class="logs-list" id="logs-list"></div>
+        </div>
+
+        <!-- Tab 3: Settings -->
+        <div class="qa-tab-panel" id="tab-settings">
+          <div class="settings-card">
+            <h4>Gemini API Key</h4>
+            <p class="settings-help">
+              Get your personal API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com/apikey)</a>. To guarantee <strong>$0 / strictly free usage</strong>, verify the key's project shows Plan = <strong>Free</strong> with no billing account linked—Google will simply stop with a 429 quota error instead of charging you. If running via <code>start-server.bat</code> with <code>GEMINI_API_KEY</code> in <code>.env</code>, you don't need to paste it here; on static hosting (<code>index.html</code> / GitHub Pages), paste your key below (stored only in browser <code>localStorage</code>). Never commit <code>.env</code> or keys to GitHub.
+            </p>
+            <div class="api-key-row">
+              <input type="password" id="settings-api-key" placeholder="AIza..." autocomplete="off" />
+              <button class="btn-primary-sm" id="save-api-key-btn" type="button">Save</button>
+              <button class="btn-outline-xs" id="test-api-key-btn" type="button">Test Key</button>
+            </div>
+            <div class="settings-status" id="settings-key-status"></div>
+          </div>
+
+          <div class="settings-card">
+            <h4>Persistence &amp; Rolling Updates</h4>
+            <p class="settings-help">
+              Every Q&amp;A thread is saved in structured JSON and Markdown in <code>qa-logs/</code>. When you return to your coding agent and say <em>"read qa-logs and fold unmerged Q&amp;As into the webpage"</em>, the agent can inspect <code>qa-logs/qa-index.md</code> and <code>qa-logs/conversations.json</code>, enrich the relevant modules, and mark them <code>[MERGED]</code>.
+            </p>
+            <div class="settings-diag" id="settings-diag"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Floating Selection Action Pill -->
+  <div class="selection-action-bar hidden" id="selection-action-bar">
+    <button class="selection-action-btn primary" id="selection-ask-btn" type="button">✦ Ask AI</button>
+    <button class="selection-action-btn" id="selection-feedback-btn" type="button">✎ Feedback</button>
+  </div>
+
+  <!-- Content Modules (Classic scripts for zero-CORS file:// compatibility) -->
+  <script src="content/01-generalization-regularization.js"></script>
+  <script src="content/02-statistics-ab-testing.js"></script>
+  <script src="content/03-ensembles-trees.js"></script>
+  <script src="content/04-deep-learning-core.js"></script>
+  <script src="content/05-transformers-llms.js"></script>
+  <script src="content/06-reinforcement-learning.js"></script>
+  <script src="content/07-ai-for-biology.js"></script>
+
+  <!-- Interactive Visualizations, Gemini Client, and App Controller -->
+  <script src="visuals.js"></script>
+  <script src="qa-client.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
