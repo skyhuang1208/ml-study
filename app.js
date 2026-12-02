@@ -594,7 +594,7 @@
       var activeSecLink = document.querySelector(".toc-section-link.active");
       var activeSecId = activeSecLink ? activeSecLink.getAttribute("data-toc-id") : "";
 
-      var html = '<div class="module-dropdown-head">' + mod.number + " · " + mod.title + "</div>";
+      var html = '<a class="module-dropdown-head" href="#mod-' + mod.id + '">' + mod.number + " · " + mod.title + "</a>";
       mod.sections.forEach(function (sec) {
         var isDone = studiedSet.has(sec.id);
         var isAct = sec.id === activeSecId;
@@ -627,20 +627,31 @@
       stripNav.addEventListener("mouseleave", scheduleHideDropdown);
       stripNav.addEventListener("click", function (e) {
         var pill = e.target.closest(".module-pill");
-        if (pill) {
+        if (!pill) return;
+        var modId = pill.getAttribute("data-mod-pill");
+        if (e.target.closest(".pill-caret")) {
           e.preventDefault();
-          var modId = pill.getAttribute("data-mod-pill");
           if (!dropdownEl.classList.contains("hidden") && dropdownEl.dataset.modId === modId) {
             dropdownEl.classList.add("hidden");
           } else {
             openModuleDropdown(modId, pill);
+          }
+          return;
+        }
+        dropdownEl.classList.add("hidden");
+        var modEl = document.getElementById("mod-" + modId);
+        if (modEl) {
+          e.preventDefault();
+          modEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, "", "#mod-" + modId);
           }
         }
       });
       dropdownEl.addEventListener("mouseenter", function () { clearTimeout(hideDropdownTimer); });
       dropdownEl.addEventListener("mouseleave", scheduleHideDropdown);
       dropdownEl.addEventListener("click", function (e) {
-        if (e.target.closest(".dropdown-item")) {
+        if (e.target.closest(".dropdown-item") || e.target.closest(".module-dropdown-head")) {
           dropdownEl.classList.add("hidden");
         }
       });
