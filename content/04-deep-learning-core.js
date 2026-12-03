@@ -3,40 +3,91 @@ window.ML_MODULES = window.ML_MODULES || [];
 window.ML_MODULES.push({
   id: "deep-learning-core",
   number: "04",
-  title: "Deep Learning Mechanics: Architectures, Normalization, Activations & Optimizers",
-  subtitle: "CNN/RNN/LSTM inductive biases, residual highways, why BatchNorm fails on sequences, SwiGLU, and AdamW vs. Muon.",
-  readingTime: "24 min",
+  title: "Deep Learning & Neural Networks: Core Building Blocks",
+  subtitle: "How neural networks train, CNNs for images, RNNs & LSTMs for sequences, skip connections, BatchNorm vs. LayerNorm, Dropout, activation functions, and optimizers.",
+  readingTime: "20 min",
   sections: [
     {
       id: "cnn-rnn-lstm",
-      title: "4.1 CNN, RNN & LSTM: Inductive Biases and Gradient Flow",
-      summary: "Why CNNs use weight sharing, why vanilla RNNs lose long-range gradients, and how LSTM's additive cell state preserves memory (plus modern SSMs/Mamba).",
+      title: "4.1 Neural Network Basics, CNNs, RNNs & LSTMs",
+      summary: "Forward pass and backpropagation basics, CNN filters/stride/padding/pooling for images, why vanilla RNNs forget long context, and LSTM's conveyor-belt cell state with 3 gates.",
       html: String.raw`
+<h4>How Every Neural Network Learns</h4>
+<p>
+  At its core, a standard neural network (<strong>MLP / Multi-Layer Perceptron</strong>) stacks layers of simple linear math followed by a non-linear curve: $y = \phi(Wx + b)$, where $W$ are learned weights, $b$ is a bias, and $\phi$ is an activation function. Training repeats a simple 4-step loop on mini-batches of examples:
+  <strong>(1) Forward Pass</strong> (compute predictions), <strong>(2) Loss Calculation</strong> (measure how wrong the predictions are), <strong>(3) Backpropagation</strong> (use the calculus chain rule to compute gradients $\frac{\partial \mathcal{L}}{\partial W}$ from output back to input), and <strong>(4) Optimizer Step</strong> (nudge weights in the direction that lowers loss).
+</p>
+
+<div class="prose-with-aside">
+  <div class="prose-main">
+    <h4>Convolutional Neural Networks (CNNs) — For Grid &amp; Image Data</h4>
+    <p>
+      Connecting every pixel of a $224\times 224$ image to a dense layer requires tens of millions of weights and ignores spatial layout. <strong>CNNs</strong> solve this by sliding small learned <strong>filters (kernels)</strong> (e.g., $3\times 3$) across the image:
+    </p>
+    <ul>
+      <li><strong>Parameter Sharing &amp; Local Patterns:</strong> The exact same filter slides across every location in the image. Early layers learn edges and colors; deeper layers combine them into textures, shapes, and objects—with a fraction of the parameters of a dense network.</li>
+      <li><strong>Stride &amp; Padding:</strong> <em>Stride</em> controls how many pixels the filter jumps each step (stride 2 shrinks height/width by half). <em>Padding</em> adds zeros around image borders so edge pixels aren't ignored and output dimensions stay predictable.</li>
+      <li><strong>Pooling (Max / Avg Pooling):</strong> Downsamples feature maps (for example, keeping only the maximum value in each $2\times 2$ patch), cutting compute and making predictions robust to small pixel shifts.</li>
+    </ul>
+  </div>
+  <aside class="margin-aside">
+    <div class="margin-aside-title">Which Architecture When?</div>
+    <ul>
+      <li><strong>MLP / Dense:</strong> Fixed-size vectors or embeddings (though GBDTs often beat MLPs on tabular data).</li>
+      <li><strong>CNN:</strong> Images, spectrograms, grid/spatial signals (ResNet, ConvNeXt).</li>
+      <li><strong>RNN / LSTM:</strong> Classic streaming time series &amp; lightweight sequence models.</li>
+      <li><strong>Transformer:</strong> Modern standard for text, audio, multimodal &amp; large-scale vision (ViT).</li>
+    </ul>
+  </aside>
+</div>
+
+<h4>Recurrent Neural Networks (RNNs) &amp; LSTMs — For Sequential Data</h4>
 <ul>
-  <li><strong>Convolutional Neural Networks (CNNs):</strong> Bake in two strong assumptions—<em>local connectivity</em> and <em>translation equivariance</em> (a shifted feature triggers the same shifted activation)—by sliding shared $k\times k$ kernels across space. Modern efficient CNNs (MobileNet/ConvNeXt) factor dense convolutions into <em>depthwise</em> spatial filtering + $1\times 1$ channel mixing, and use <em>dilated</em> convolutions to widen receptive fields quickly.</li>
-  <li><strong>Recurrent Neural Networks (RNNs):</strong> Process sequences step-by-step using a shared transition matrix $W_{hh}$: $h_t = \phi(W_{hh} h_{t-1} + W_{xh} x_t + b)$. Because backpropagation through time (BPTT) multiplies the same weight matrix $W_{hh}$ and activation derivative at every step, gradients over $T$ steps scale roughly like $(\gamma \|W_{hh}\|)^{T}$: they either <strong>vanish exponentially</strong> (forgetting long-range context) or <strong>explode</strong> (requiring gradient clipping).</li>
-  <li><strong>LSTMs (Long Short-Term Memory):</strong> Fix vanishing gradients by adding a separate <strong>additive cell state</strong> $c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t$ controlled by learned forget ($f_t$), input ($i_t$), and output ($o_t$) gates. Because the update to $c_t$ is <em>additive</em> rather than a repeated matrix multiplication, gradients flow directly backward across hundreds of steps whenever $f_t \approx 1$. Today, sequential recurrence lives on in linear-time <strong>State Space Models (Mamba)</strong>.</li>
+  <li><strong>RNNs (Short-Term Memory):</strong> Text, audio, and time series vary in length and depend on order. An RNN reads one step $x_t$ at a time and updates a running memory vector called the <strong>hidden state</strong>:
+    $$
+    h_t = \tanh(W_{hh} h_{t-1} + W_{xh} x_t + b).
+    $$
+    <em>The catch:</em> During training (Backpropagation Through Time), gradients have to flow backward step-by-step through the same matrix $W_{hh}$ over and over. Across long sentences, gradients either shrink to near zero (<strong>vanishing gradients</strong>—the network forgets words from 30 steps ago) or blow up (<strong>exploding gradients</strong>).</li>
+  <li><strong>LSTMs (Long Short-Term Memory):</strong> Fixed the vanishing-gradient memory loss by adding a separate <strong>Cell State ($c_t$)</strong>—think of it as a clean conveyor belt running across time with very little interference—regulated by three learned sigmoid gates:
+    <ol>
+      <li><strong>Forget Gate ($f_t$):</strong> Decides what old information to throw away from $c_{t-1}$.</li>
+      <li><strong>Input Gate ($i_t$):</strong> Decides what new information from $x_t$ to write into $c_t$.</li>
+      <li><strong>Output Gate ($o_t$):</strong> Decides which parts of $c_t$ to expose as the current hidden state $h_t$.</li>
+    </ol>
+    A popular lighter alternative is the <strong>GRU</strong> (merges cell and hidden state into 2 gates). Today, <strong>Transformers</strong> have largely replaced RNNs/LSTMs in NLP because attention handles long context in parallel without waiting step-by-step.</li>
 </ul>
 <p>
-  <em>For the full BPTT Jacobian product proof and exact LSTM gate equations, see <a href="advanced.html#cnn-rnn-lstm">Advanced Math &amp; Theory → 4.1</a>.</em>
+  <em>For the full BPTT Jacobian proof and gate equations, see <a href="advanced.html#cnn-rnn-lstm">Advanced Math &amp; Theory → 4.1</a>.</em>
 </p>
 `
     },
     {
       id: "skip-connections",
-      title: "4.2 Skip Connections (Residuals): Purpose & Vanishing vs. Exploding Gradients",
-      summary: "The original degradation problem, why x + F(x) solves vanishing gradients, why exploding variance still needs normalization, and Pre-LN vs. Post-LN highways.",
+      title: "4.2 Skip Connections (Residuals) & Vanishing/Exploding Gradients",
+      summary: "Why deep plain networks struggle to train, vanishing vs. exploding gradients, how y = F(x) + x creates a gradient highway, and Post-LN vs. Pre-LN placement.",
       html: String.raw`
+<h4>The Problem: Vanishing Gradients &amp; Deep Network Degradation</h4>
 <p>
-  <strong>Original Purpose (The Degradation Problem):</strong> ResNet (He et al., 2015) wasn't created just to fix vanishing gradients—plain 56-layer ConvNets <em>with</em> BatchNorm already had healthy gradient norms, yet still got <strong>worse training error</strong> than 20-layer ConvNets. Pushing an identity mapping $H(x) = x$ through dozens of nonlinear layers is simply hard for SGD to optimize. Reformulating each block as $y = x + \mathcal{F}(x)$ makes the identity mapping trivial ($\mathcal{F}(x) \to 0$), so adding depth never hurts training optimization.
+  When you stack 50 or 100 neural layers, backpropagation multiplies local derivatives together layer by layer via the chain rule:
 </p>
+<ul>
+  <li><strong>Vanishing Gradients:</strong> If each layer shrinks its signal slightly (say by $0.8\times$), multiplying across 50 layers gives $0.8^{50} \approx 0.000014$. Early layers receive almost zero learning signal and stop improving.</li>
+  <li><strong>Exploding Gradients:</strong> If derivatives are slightly $> 1$ (say $1.3\times$), they grow exponentially until weights turn into <code>NaN</code> (fixed using normalization and gradient clipping).</li>
+  <li><strong>Degradation Problem:</strong> Even with normalization, ResNet (He et al., 2015) showed that a plain 56-layer CNN actually had <em>higher training error</em> than a 20-layer CNN—deep stacks struggle to pass input information through dozens of layers unchanged.</li>
+</ul>
+
+<h4>How Skip (Residual) Connections Solve It</h4>
 <p>
-  <strong>Vanishing vs. Exploding Gradients:</strong> Differentiating $x_L = x_l + \sum_{i=l}^{L-1} \mathcal{F}(x_i)$ gives:
+  Instead of asking a block of layers to learn the full output $H(x)$ from scratch, a <strong>Skip Connection</strong> copies the input directly around the block and adds it to the output:
   $$
-  \frac{\partial \mathcal{L}}{\partial x_l} = \frac{\partial \mathcal{L}}{\partial x_L}\left(I + \frac{\partial}{\partial x_l}\sum_{i=l}^{L-1}\mathcal{F}(x_i)\right).
+  y = \mathcal{F}(x) + x.
   $$
-  The identity term $I$ guarantees a direct, unattenuated gradient highway from the loss back to every early layer—solving <strong>vanishing gradients</strong>. However, skip connections alone do <em>not</em> prevent <strong>exploding activations/gradients</strong>: if every layer adds independent unit-variance noise, activation variance grows linearly with depth $O(L)$, which is why deep Transformers rely on <strong>Pre-LN / RMSNorm</strong> or residual branch scaling.
+  This simple shortcut gives two big benefits:
 </p>
+<ul>
+  <li><strong>Easy Identity Mapping:</strong> If a layer isn't needed yet, setting $\mathcal{F}(x) \approx 0$ leaves $y \approx x$. The network only has to learn the small adjustment (the <em>residual</em>), so adding depth doesn't hurt optimization.</li>
+  <li><strong>Direct Gradient Highway:</strong> During backpropagation, taking the derivative of $y = \mathcal{F}(x) + x$ produces a constant $+1$ term ($\frac{\partial y}{\partial x} = \frac{\partial \mathcal{F}}{\partial x} + I$). Gradients can flow straight backward through the $+x$ spine from the loss all the way to the earliest layers without fading away.</li>
+</ul>
 
 <div class="diagram-box">
   <svg viewBox="0 0 760 215" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Post-LN vs Pre-LN residual gradient highway">
@@ -49,8 +100,8 @@ window.ML_MODULES.push({
       .p-line { stroke: var(--ink-muted); stroke-width: 1.8; fill: none; }
       .p-hi { stroke: var(--teal); stroke-width: 2.6; fill: none; }
     </style>
-    <text x="180" y="22" text-anchor="middle" class="p-hd">Post-LN (Original Transformer 2017)</text>
-    <text x="180" y="38" text-anchor="middle" class="p-txt">Norm sits ON the residual spine (needs warmup)</text>
+    <text x="180" y="22" text-anchor="middle" class="p-hd">Post-LN (Original 2017 Transformer)</text>
+    <text x="180" y="38" text-anchor="middle" class="p-txt">Norm sits on the main path (harder to train)</text>
     <line x1="180" y1="54" x2="180" y2="85" class="p-line"/>
     <path d="M 180 65 L 270 65 L 270 142 L 194 142" class="p-line"/>
     <rect x="115" y="85" width="130" height="32" class="p-fn"/><text x="180" y="105" text-anchor="middle" class="p-txt">Attn / FFN(x)</text>
@@ -61,42 +112,41 @@ window.ML_MODULES.push({
 
     <line x1="380" y1="15" x2="380" y2="205" stroke="var(--border)" stroke-dasharray="4 4"/>
 
-    <text x="570" y="22" text-anchor="middle" class="p-hd">Pre-LN (Modern LLMs: Llama / Gemma / Qwen)</text>
-    <text x="570" y="38" text-anchor="middle" class="p-txt">Unbroken identity highway from input to logits</text>
+    <text x="570" y="22" text-anchor="middle" class="p-hd">Pre-LN (Modern Standard in LLMs)</text>
+    <text x="570" y="38" text-anchor="middle" class="p-txt">Clean unbroken shortcut from input to output</text>
     <line x1="485" y1="54" x2="485" y2="196" class="p-hi"/>
     <path d="M 485 68 L 620 68 L 620 82" class="p-line"/>
-    <rect x="555" y="82" width="130" height="28" class="p-ln"/><text x="620" y="100" text-anchor="middle" class="p-txt">RMSNorm</text>
+    <rect x="555" y="82" width="130" height="28" class="p-ln"/><text x="620" y="100" text-anchor="middle" class="p-txt">LayerNorm / RMSNorm</text>
     <line x1="620" y1="110" x2="620" y2="124" class="p-line"/>
     <rect x="555" y="124" width="130" height="30" class="p-fn"/><text x="620" y="143" text-anchor="middle" class="p-txt">Attn / FFN</text>
     <path d="M 620 154 L 620 174 L 497 174" class="p-line"/>
     <circle cx="485" cy="174" r="11" class="p-box"/><text x="485" y="178" text-anchor="middle" class="p-txt">+</text>
   </svg>
-  <div class="diagram-caption">Pre-LN keeps the residual spine purely additive, giving clean gradient flow without fragile learning-rate warmup sensitivity.</div>
+  <div class="diagram-caption">In modern Pre-LN blocks, normalization happens inside the side branch so the main residual path stays completely direct and stable.</div>
 </div>
 `
     },
     {
       id: "normalization-layers",
-      title: "4.3 Normalization: BatchNorm, LayerNorm, RMSNorm, GroupNorm & QK-Norm",
-      summary: "How BatchNorm works, why it regularizes, why it breaks in Transformers/small batches, and why LayerNorm/RMSNorm/QK-Norm dominate modern architectures.",
+      title: "4.3 Normalization: BatchNorm vs. LayerNorm",
+      summary: "Why normalizing layer activations stabilizes training and permits higher learning rates, and when to use BatchNorm, LayerNorm, GroupNorm, or RMSNorm.",
       html: String.raw`
+<h4>Why Normalize Inside a Neural Network?</h4>
 <p>
-  <strong>Batch Normalization (BN)</strong> normalizes each feature channel across the current mini-batch $\mathcal{B}$ (and spatial pixels $H\times W$ in CNNs), then applies learned scale $\gamma$ and shift $\beta$:
+  Just as we standardize input features before training linear models, hidden activations inside deep networks can drift or grow too large as weights update. <strong>Normalization layers</strong> stabilize training by rescaling activations to mean $0$ and standard deviation $1$ (using $\epsilon$ for numerical stability), then applying two learned parameters—scale $\gamma$ and shift $\beta$—so the layer can still express any range it needs:
   $$
-  \hat{x} = \frac{x - \mu_{\mathcal{B}}}{\sqrt{\sigma_{\mathcal{B}}^2 + \epsilon}}, \qquad y = \gamma \odot \hat{x} + \beta.
+  \hat{x} = \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}}, \qquad y = \gamma \odot \hat{x} + \beta.
   $$
-  At inference time, BN swaps in exponential moving averages $(\hat{\mu}_{\text{pop}}, \hat{\sigma}_{\text{pop}}^2)$ tracked during training.
+  Practically, normalization smooths the loss surface, reduces sensitivity to weight initialization, and lets you safely use higher learning rates.
 </p>
+
+<h4>Batch Normalization vs. Layer Normalization</h4>
 <ul>
-  <li><strong>Original Purpose vs. Why It Really Works:</strong> BN was proposed to stop <em>Internal Covariate Shift</em> (earlier layer updates shifting later inputs). Later research (Santurkar et al., 2018) showed BN actually works because it <strong>smooths the loss landscape</strong>, preventing sharp gradient cliffs and letting you train with larger learning rates.</li>
-  <li><strong>Why BN Also Regularizes:</strong> Because $\mu_{\mathcal{B}}, \sigma_{\mathcal{B}}^2$ depend on which other random samples landed in the mini-batch, every activation gets a small dose of batch-dependent stochastic noise during training—discouraging fragile memorization.</li>
-  <li><strong>Why We Cannot Use BatchNorm in Transformers, RNNs, or Small Micro-Batches:</strong>
-    <ol>
-      <li><em>Variable Sequence Lengths &amp; Causality:</em> Token positions have different statistics (and padding tokens), and averaging across a batch risks mixing or misaligning sequence steps.</li>
-      <li><em>Tiny Micro-Batches:</em> LLM and diffusion training often uses micro-batch size $1\text{–}4$ per GPU, where batch variance estimates are too noisy and diverge from inference EMAs.</li>
-      <li><em>Non-IID / RL Data:</em> Replay buffers shift constantly, making BN's running stats stale.</li>
-    </ol>
-  </li>
+  <li><strong>Batch Normalization (BatchNorm):</strong> Normalizes each feature channel across all examples in the current <strong>mini-batch</strong> (and spatial $H\times W$ grid in CNNs). At test time, it switches to running averages tracked during training.
+    <br><em>Great for:</em> CNNs / ResNets and standard computer vision with medium-to-large batch sizes (e.g., 32+).
+    <br><em>Weakness:</em> Breaks down when batch size is tiny (1–4 images) because batch mean/variance become too noisy, and works poorly on variable-length sequences. Also adds slight batch noise during training, acting as a mild regularizer.</li>
+  <li><strong>Layer Normalization (LayerNorm):</strong> Normalizes across all <strong>features of a single example (or token)</strong> independently—completely ignoring other samples in the batch! Behaves identically during training and single-sample inference.
+    <br><em>Great for:</em> <strong>Transformers, LLMs, and RNNs</strong>, where sequence lengths vary and per-GPU micro-batches are often small.</li>
 </ul>
 
 <div class="diagram-box">
@@ -109,7 +159,7 @@ window.ML_MODULES.push({
     </style>
     <g transform="translate(20,18)">
       <text x="72" y="12" text-anchor="middle" class="n-title">BatchNorm</text>
-      <text x="72" y="26" text-anchor="middle" class="n-sub">Norm over (N, L) per C</text>
+      <text x="72" y="26" text-anchor="middle" class="n-sub">Norm across Batch N</text>
       <rect x="20" y="38" width="22" height="90" class="n-hi"/>
       <rect x="44" y="38" width="22" height="90" class="n-cell"/>
       <rect x="68" y="38" width="22" height="90" class="n-cell"/>
@@ -119,7 +169,7 @@ window.ML_MODULES.push({
     </g>
     <g transform="translate(205,18)">
       <text x="72" y="12" text-anchor="middle" class="n-title">LayerNorm / RMSNorm</text>
-      <text x="72" y="26" text-anchor="middle" class="n-sub">Norm over (C) per (n, t)</text>
+      <text x="72" y="26" text-anchor="middle" class="n-sub">Norm across Features C</text>
       <rect x="20" y="38" width="94" height="22" class="n-hi"/>
       <rect x="20" y="62" width="94" height="22" class="n-cell"/>
       <rect x="20" y="86" width="94" height="22" class="n-cell"/>
@@ -128,16 +178,16 @@ window.ML_MODULES.push({
     </g>
     <g transform="translate(390,18)">
       <text x="72" y="12" text-anchor="middle" class="n-title">GroupNorm</text>
-      <text x="72" y="26" text-anchor="middle" class="n-sub">Norm over (C/G, H, W) per n</text>
+      <text x="72" y="26" text-anchor="middle" class="n-sub">Groups of channels per image</text>
       <rect x="20" y="38" width="46" height="44" class="n-hi"/>
       <rect x="68" y="38" width="46" height="44" class="n-cell"/>
       <rect x="20" y="84" width="46" height="44" class="n-cell"/>
       <rect x="68" y="84" width="46" height="44" class="n-cell"/>
-      <text x="67" y="144" text-anchor="middle" class="n-sub">Vision / Diffusion UNets</text>
+      <text x="67" y="144" text-anchor="middle" class="n-sub">Small-batch Vision / U-Nets</text>
     </g>
     <g transform="translate(575,18)">
       <text x="72" y="12" text-anchor="middle" class="n-title">InstanceNorm</text>
-      <text x="72" y="26" text-anchor="middle" class="n-sub">Norm over (H, W) per (n, c)</text>
+      <text x="72" y="26" text-anchor="middle" class="n-sub">Per channel, per image</text>
       <rect x="20" y="38" width="22" height="22" class="n-hi"/>
       <rect x="44" y="38" width="22" height="22" class="n-cell"/>
       <rect x="68" y="38" width="22" height="22" class="n-cell"/>
@@ -150,26 +200,52 @@ window.ML_MODULES.push({
   <div class="diagram-caption">Batch-independent norms (LayerNorm, RMSNorm, GroupNorm) behave identically during training and single-sample inference.</div>
 </div>
 
-<h4>Modern Norms: LayerNorm, RMSNorm, GroupNorm &amp; QK-Norm</h4>
-<p>
-  <strong>LayerNorm</strong> normalizes across the feature dimension of each individual token independently of the batch. Modern LLMs go one step simpler with <strong>RMSNorm</strong>, which skips subtracting the mean and scales strictly by root-mean-square magnitude ($\frac{x}{\operatorname{RMS}(x)}\odot\gamma$), cutting memory-bandwidth passes by $7\text{–}30\%$ with equal quality. Large Vision/Diffusion U-Nets use <strong>GroupNorm</strong> (splitting channels into $G$ groups per image), and frontier Transformers add <strong>QK-Norm</strong> on queries and keys before attention to stop attention-logit spikes.
-</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Method</th><th>What It Normalizes Over</th><th>Where You See It Most</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>BatchNorm</strong></td>
+        <td>Mini-batch + spatial dimensions per channel</td>
+        <td>CNNs (ResNet, YOLO, EfficientNet) with normal batch sizes</td>
+      </tr>
+      <tr>
+        <td><strong>LayerNorm</strong></td>
+        <td>All features inside each single token / sample</td>
+        <td>Transformers (BERT, GPT, ViT), RNNs/LSTMs</td>
+      </tr>
+      <tr>
+        <td><strong>RMSNorm</strong></td>
+        <td>Same axis as LayerNorm, but skips subtracting the mean (scales by root-mean-square only)</td>
+        <td>Modern LLMs (Llama, Qwen, Gemma) — faster with identical accuracy</td>
+      </tr>
+      <tr>
+        <td><strong>GroupNorm</strong></td>
+        <td>Splits image channels into $G$ groups per sample</td>
+        <td>Diffusion U-Nets, object detection (where batch size = 1–4)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
 `
     },
     {
       id: "dropout-regularization",
-      title: "4.4 Dropout: How It Works & Modern Status",
-      summary: "Inverted dropout scaling, breaking neuron co-adaptation, implicit ensembling, and why large-scale LLM pretraining sets dropout to 0.",
+      title: "4.4 Dropout Regularization",
+      summary: "How randomly zeroing neurons during training breaks co-adaptation, why inverted dropout scales by 1/(1-p), and when modern models still use it.",
       html: String.raw`
 <div class="prose-with-aside">
   <div class="prose-main">
     <p>
-      During training, <strong>Inverted Dropout</strong> randomly zeroes each neuron activation with probability $p$ and divides the surviving ones by $(1 - p)$ so expected activation magnitude stays unchanged at test time (no rescaling needed during inference).
+      <strong>Dropout</strong> is a simple, effective regularization technique for preventing overfitting in neural networks: on every training step, each neuron in a layer is randomly turned off (set to $0$) with probability $p$ (commonly $0.1\text{–}0.5$).
     </p>
     <ul>
-      <li><strong>Prevents Co-Adaptation:</strong> No unit can rely blindly on a specific partner neuron always being active, forcing representations to be redundant and individually meaningful.</li>
-      <li><strong>Implicit Subnetwork Ensemble:</strong> Each mini-batch trains a different random subset of the network; at inference, using the full deterministic weights approximates averaging an exponential ensemble of thinned subnetworks. (In linear models, dropout is equivalent to adaptive $L_2$ regularization scaled by feature variance.)</li>
-      <li><strong>Modern Usage:</strong> Multi-trillion-token <strong>LLM pretraining</strong> usually sets dropout to <strong>$0.0$</strong> because single-pass data already prevents overfitting and dropout slows early convergence. However, dropout and <strong>DropPath (Stochastic Depth)</strong> remain very useful in Vision Transformers, small-data MLPs, and multi-epoch SFT/LoRA fine-tuning.</li>
+      <li><strong>Stops Co-Adaptation:</strong> Because any neighbor neuron might disappear on the next batch, neurons cannot rely on memorizing fragile combinations with one specific partner. Every unit is forced to learn useful, redundant features on its own.</li>
+      <li><strong>Implicit Ensembling:</strong> Each training step effectively trains a slightly different thinned sub-network. At evaluation time, using all weights together approximates averaging an exponential ensemble of sub-networks.</li>
+      <li><strong>Train vs. Test (Inverted Dropout):</strong> If half the neurons are turned off during training ($p=0.5$), activations at test time (when all neurons are on) would be twice as big! Frameworks avoid test-time rescaling by using <strong>Inverted Dropout</strong>: during training, surviving activations are divided by $(1 - p)$, and at inference (<code>model.eval()</code>) Dropout simply does nothing.</li>
+      <li><strong>When It's Used Today:</strong> Still very helpful on small-to-medium datasets, MLPs, CNN classification heads, and fine-tuning (e.g., LoRA dropout $0.05$). By contrast, trillion-token <strong>LLM pretraining</strong> usually sets dropout to $0$ because each batch of text is seen only once, so overfitting isn't the bottleneck.</li>
     </ul>
   </div>
   <aside class="margin-aside">
@@ -193,7 +269,7 @@ window.ML_MODULES.push({
       <circle cx="249" cy="52" r="14" class="dr-on"/><text x="249" y="56" text-anchor="middle" class="dr-txt">1x</text>
       <circle cx="195" cy="96" r="14" class="dr-on"/><text x="195" y="100" text-anchor="middle" class="dr-txt">1x</text>
       <circle cx="249" cy="96" r="14" class="dr-on"/><text x="249" y="100" text-anchor="middle" class="dr-txt">1x</text>
-      <text x="150" y="130" text-anchor="middle" class="dr-txt" fill="var(--ink-muted)">E[Train] = Eval exactly</text>
+      <text x="150" y="130" text-anchor="middle" class="dr-txt" fill="var(--ink-muted)">Expected scale matches at test time</text>
     </svg>
   </aside>
 </div>
@@ -201,49 +277,94 @@ window.ML_MODULES.push({
     },
     {
       id: "activation-functions",
-      title: "4.5 Activation Functions: From ReLU to SwiGLU",
-      summary: "Why Sigmoid/Tanh saturate, dying ReLU, smooth GELU and SiLU, and why gated SwiGLU is today's LLM standard.",
+      title: "4.5 Activation Functions: Why Non-Linearity Matters",
+      summary: "Why neural nets collapse to linear models without activations, and practical trade-offs across Sigmoid, Tanh, ReLU, Leaky ReLU, GELU, SwiGLU, and Softmax.",
       html: String.raw`
 <p>
-  Classical <strong>Sigmoid</strong> and <strong>Tanh</strong> squash extreme inputs into flat tails where gradients vanish ($\sigma' \le 0.25$). <strong>ReLU</strong> ($\max(0,x)$) solved positive-side saturation with derivative $1$, but can suffer from <strong>Dying ReLU</strong>: if a big gradient step pushes a neuron's pre-activation negative for all inputs, its gradient becomes $0$ forever.
+  <strong>Why do we need activation functions?</strong> Without non-linear activation functions between layers, stacking 100 linear layers $W_2(W_1 x)$ algebraically collapses into a single linear matrix $(W_2 W_1) x$—no different from basic linear regression. Activation functions bend the feature space so neural networks can learn curves, interactions, and complex decision boundaries.
 </p>
-<ul>
-  <li><strong>GELU</strong> ($x\Phi(x)$, BERT/GPT-2/ViT) and <strong>SiLU / Swish</strong> ($x\sigma(x)$) smooth the kink near $0$ and allow small negative gradients, improving optimization stability.</li>
-  <li><strong>Most Popular Today — SwiGLU:</strong> Modern frontier LLMs (Llama 3, Qwen, Gemma, DeepSeek, Mistral) use a 3-matrix gated MLP:
-    $$
-    \operatorname{SwiGLU}(x) = \left(\operatorname{SiLU}(xW) \odot (xV)\right) W_2,
-    $$
-    with hidden width $\frac{8}{3}d$ (instead of $4d$) to match parameter and FLOP counts. Multiplicative gating lets the network dynamically filter features per token and consistently outperforms ReLU and GELU on pretraining loss.</li>
-</ul>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Activation</th><th>Formula &amp; Range</th><th>Pros, Cons &amp; Typical Use</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Sigmoid</strong></td>
+        <td>$\sigma(x) = \frac{1}{1 + e^{-x}}$<br><span class="mono-dim">Range: $(0, 1)$</span></td>
+        <td>Great for <strong>binary classification output layers</strong> (outputs a probability). Bad for deep hidden layers because large $\pm x$ inputs saturate flat ($\sigma' \approx 0 \implies$ vanishing gradients).</td>
+      </tr>
+      <tr>
+        <td><strong>Tanh</strong></td>
+        <td>$\tanh(x) = \frac{e^x - e^{-x}}{e^x + e^{-x}}$<br><span class="mono-dim">Range: $(-1, 1)$</span></td>
+        <td>Zero-centered (easier to optimize than Sigmoid), standard inside <strong>RNNs / LSTMs</strong>, though still saturates at extremes.</td>
+      </tr>
+      <tr>
+        <td><strong>ReLU</strong></td>
+        <td>$\max(0, x)$<br><span class="mono-dim">Range: $[0, \infty)$</span></td>
+        <td>Fast, simple, and doesn't saturate on positive values—classic default for CNNs &amp; MLPs. <em>Drawback:</em> <strong>Dying ReLU</strong> (if weights push inputs always $\le 0$, gradient is $0$ forever).</td>
+      </tr>
+      <tr>
+        <td><strong>Leaky ReLU</strong></td>
+        <td>$\max(\alpha x, x)$ ($\alpha \approx 0.01$)<br><span class="mono-dim">Range: $(-\infty, \infty)$</span></td>
+        <td>Fixes Dying ReLU by keeping a tiny negative slope so stuck neurons can recover.</td>
+      </tr>
+      <tr>
+        <td><strong>GELU / SiLU</strong></td>
+        <td>$x\Phi(x)$ / $x\sigma(x)$<br><span class="mono-dim">Smooth ReLU</span></td>
+        <td>Smooth curve near $0$ with small non-zero negative gradients. Standard in Transformers (BERT, GPT-2, ViT).</td>
+      </tr>
+      <tr>
+        <td><strong>Softmax</strong></td>
+        <td>$\frac{e^{z_k}}{\sum_j e^{z_j}}$<br><span class="mono-dim">Sums to $1$</span></td>
+        <td>Used at <strong>multi-class output layers</strong> (and inside Transformer attention) to turn raw scores (logits) into probabilities.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p class="muted">
+  <strong>Modern LLM note — SwiGLU:</strong> Recent LLMs (Llama, Qwen, Gemma) pair <strong>SiLU</strong> with a learned multiplicative gate ($\operatorname{SwiGLU}(x) = (\operatorname{SiLU}(xW) \odot xV)W_2$), consistently beating plain ReLU/GELU on language modeling loss.
+</p>
 
 <div class="interactive-lab" data-lab="activations"></div>
 `
     },
     {
       id: "optimizers",
-      title: "4.6 Optimizers: SGD, Momentum, Adam, AdamW & Muon",
-      summary: "Why Momentum smooths ravines, why Adam + L2 != AdamW, and why AdamW (and Muon for 2D matrices) dominate modern training.",
+      title: "4.6 Optimizers & Learning Rate Schedules",
+      summary: "From mini-batch SGD and Momentum to RMSProp, Adam, and AdamW (decoupled weight decay), plus warmup + cosine learning rate schedules.",
       html: String.raw`
+<p>
+  Training a neural network means minimizing a loss function $\mathcal{L}(\theta)$ by stepping opposite the gradient: $\theta \leftarrow \theta - \eta \nabla_\theta \mathcal{L}(\theta)$, where $\eta$ is the <strong>learning rate</strong>. Because computing gradients over an entire million-row dataset is slow, deep learning uses <strong>Mini-Batch SGD</strong> (averaging gradients over small batches of 32–4096 examples).
+</p>
+
 <div class="prose-with-aside">
   <div class="prose-main">
-    <ul>
-      <li><strong>SGD + Momentum / Nesterov:</strong> Vanilla SGD zig-zags across steep narrow valleys. Momentum keeps an exponential moving average of past gradients, canceling sideways oscillations and accelerating smoothly along flat directions. Still a top choice for many CNNs.</li>
-      <li><strong>Adam:</strong> Tracks both the mean ($m_t$, momentum) and uncentered variance ($v_t$, per-parameter curvature scale) of gradients, dividing each parameter's step by $\sqrt{\hat{v}_t} + \epsilon$. That automatic per-weight learning-rate scaling makes Adam vastly more stable than SGD on sparse/anisotropic Transformer gradients.</li>
-      <li><strong>Why AdamW Replaced Adam + $L_2$:</strong> In plain SGD, adding an $L_2$ penalty $\frac{\lambda}{2}\|w\|^2$ to the loss is identical to multiplying weights by $(1-\eta\lambda)$ each step. In Adam, adding $\lambda w$ into the gradient sends it through the $\sqrt{\hat{v}_t}$ denominator—inadvertently <em>shrinking</em> weight decay on weights with large gradients! <strong>AdamW</strong> decouples weight decay cleanly:
+    <h4>How Standard Optimizers Improve on Plain SGD</h4>
+    <ol>
+      <li><strong>SGD + Momentum:</strong> Vanilla SGD zig-zags back and forth in steep, narrow valleys. Momentum keeps an exponential moving average of past gradients—like a heavy ball rolling downhill—canceling sideways jitter and speeding up along consistent slopes.</li>
+      <li><strong>RMSProp:</strong> Different weights can have very different gradient scales. RMSProp tracks a running average of squared gradients $v_t$ per parameter and divides the update by $\sqrt{v_t} + \epsilon$, automatically taking smaller steps on noisy/steep weights and larger steps on flat ones.</li>
+      <li><strong>Adam (Adaptive Moment Estimation):</strong> Combines <strong>Momentum</strong> ($m_t$, running mean of gradients) and <strong>RMSProp</strong> ($v_t$, running mean of squared gradients) plus early-step bias correction. It converges fast out-of-the-box with minimal tuning.</li>
+      <li><strong>AdamW (Decoupled Weight Decay):</strong> Plain L2 regularization adds $\lambda w$ inside the gradient, which gets watered down when Adam divides by $\sqrt{\hat{v}_t}$. <strong>AdamW</strong> separates ("decouples") weight shrinkage from the gradient step:
         $$
         w_t = (1 - \eta \lambda) w_{t-1} - \eta \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}.
         $$
-      </li>
-      <li><strong>Most Popular Right Now:</strong> <strong>AdamW</strong> (paired with cosine or Warmup-Stable-Decay LR schedules) remains the universal workhorse across LLMs, diffusion models, and ViTs. For large LLM pretraining, <strong>Muon</strong>—which orthogonalizes the 2D momentum matrix via fast Newton–Schulz iterations—is rapidly gaining adoption because it cuts optimizer memory in half and reduces training FLOPs by $20\text{–}40\%$ on hidden linear layers (with AdamW kept for embeddings and norms).</li>
-    </ul>
+        That clean fix improves generalization noticeably, making <strong>AdamW</strong> the universal default for Transformers, LLMs, and ViTs.</li>
+    </ol>
+
+    <h4>Learning Rate Schedules</h4>
+    <p>
+      Almost no real training run keeps one fixed learning rate from start to finish. Standard practice combines a short <strong>Linear Warmup</strong> (ramping $\eta$ from $0$ up to peak LR over the first 1–5% of steps so early noisy gradients don't destabilize random weights) with <strong>Cosine Decay</strong> (smoothly lowering $\eta$ toward zero so weights settle cleanly into a wide minimum).
+    </p>
   </div>
   <aside class="margin-aside">
-    <div class="margin-aside-title">Optimizer Cheat Sheet</div>
+    <div class="margin-aside-title">Which Optimizer When?</div>
     <ul>
-      <li><strong>CNNs / ResNets:</strong> SGD + Momentum ($0.9$) + cosine decay.</li>
-      <li><strong>Transformers / ViTs / LoRA:</strong> <strong>AdamW</strong> ($\beta_1=0.9, \beta_2=0.95\text{–}0.999$).</li>
-      <li><strong>LLM Pretraining Speedup:</strong> <strong>Muon</strong> on 2D matrices + AdamW on 1D/embeddings.</li>
-      <li><strong>Memory-Tight Fine-Tuning:</strong> 8-bit AdamW or LoRA + AdamW.</li>
+      <li><strong>Default / Transformers / LLMs / Fine-tuning:</strong> <strong>AdamW</strong> ($\beta_1=0.9, \beta_2=0.95\text{–}0.999$).</li>
+      <li><strong>CNNs / Image Classification:</strong> <strong>SGD + Momentum ($0.9$)</strong> + weight decay + cosine decay (often generalizes slightly better on ResNets).</li>
+      <li><strong>Low-VRAM Fine-Tuning:</strong> <strong>LoRA</strong> + AdamW (or 8-bit AdamW).</li>
     </ul>
   </aside>
 </div>
@@ -253,9 +374,9 @@ window.ML_MODULES.push({
 <div class="callout insight">
   <div class="callout-title">Key Papers &amp; References</div>
   <ul>
-    <li>He et al. (2015), <a href="https://arxiv.org/abs/1512.03385" target="_blank" rel="noopener noreferrer">ResNet</a> · Santurkar et al. (2018), <a href="https://arxiv.org/abs/1805.11604" target="_blank" rel="noopener noreferrer">How BatchNorm Helps Optimization</a></li>
-    <li>Loshchilov &amp; Hutter (2019), <a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener noreferrer">AdamW</a> · Shazeer (2020), <a href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noopener noreferrer">SwiGLU</a></li>
-    <li><em>Full BPTT proofs, adaptive L2 dropout math &amp; Adam bias correction:</em> <a href="advanced.html#cnn-rnn-lstm">Advanced Math &amp; Theory → Module 04</a></li>
+    <li>He et al. (2015), <a href="https://arxiv.org/abs/1512.03385" target="_blank" rel="noopener noreferrer">Deep Residual Learning (ResNet)</a> · Ioffe &amp; Szegedy (2015), <a href="https://arxiv.org/abs/1502.03167" target="_blank" rel="noopener noreferrer">Batch Normalization</a></li>
+    <li>Ba et al. (2016), <a href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener noreferrer">Layer Normalization</a> · Loshchilov &amp; Hutter (2019), <a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener noreferrer">AdamW</a></li>
+    <li><em>Full BPTT proofs, adaptive L2 dropout math &amp; optimizer derivations:</em> <a href="advanced.html#cnn-rnn-lstm">Advanced Math &amp; Theory → Module 04</a></li>
   </ul>
 </div>
 `
