@@ -29,7 +29,7 @@ Rather than writing static notes from scratch, this repository was developed thr
 
 ## What's Inside
 
-### Curriculum (7 Modules · 22 Sections across Core & Advanced Tracks)
+### Curriculum (7 Modules · 25 Sections across Core & Advanced Tracks)
 
 | Module | Topic | Interactive Lab(s) |
 | :--- | :--- | :--- |
@@ -37,9 +37,9 @@ Rather than writing static notes from scratch, this repository was developed thr
 | **02** | Statistics, A/B Testing & Classification Metrics | Hypothesis Power Explorer, ROC vs. Precision–Recall Curves |
 | **03** | Tree Ensembles: Random Forests, GBDT, XGBoost & LightGBM | XGBoost 2nd-Order Split Gain Explorer |
 | **04** | Deep Learning Core: Activations, Initialization & Optimizers | Activation Functions Explorer, Optimizer Race (SGD / Momentum / AdamW) |
-| **05** | Transformers, Attention & LLM Systems | Attention & KV Cache Memory Explorer |
+| **05** | Transformers, LLMs, Diffusion, Distillation & Quantization | Attention & KV Cache Memory Explorer, Diffusion vs. Flow Matching |
 | **06** | Reinforcement Learning & Preference Alignment | — |
-| **07** | AI for Biology & Generative Modeling | Diffusion vs. Flow Matching Trajectories |
+| **07** | AI for Biology & Scientific Discovery | — |
 
 ### Key Features
 

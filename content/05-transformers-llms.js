@@ -4,8 +4,8 @@ window.ML_MODULES.push({
   id: "transformers-llms",
   number: "05",
   title: "Transformers, Large Language Models & Diffusion Models",
-  subtitle: "How Self-Attention works, Encoder vs. Decoder architectures, LLM pretraining & alignment (SFT, RLHF/DPO, LoRA, RAG), and how Diffusion & Flow Matching generate images.",
-  readingTime: "22 min",
+  subtitle: "How Self-Attention works, Encoder vs. Decoder architectures, LLM pretraining & alignment (SFT, RLHF/DPO, LoRA, RAG), Diffusion & Flow Matching, and Knowledge Distillation & Quantization.",
+  readingTime: "26 min",
   sections: [
     {
       id: "transformer-deep-dive",
@@ -202,14 +202,130 @@ window.ML_MODULES.push({
 </ul>
 
 <div class="interactive-lab" data-lab="diffusion-flow"></div>
+`
+    },
+    {
+      id: "distillation-quantization",
+      title: "5.4 Model Compression: Knowledge Distillation & Quantization",
+      summary: "Shrinking models for fast, cheap deployment: Teacher-Student Knowledge Distillation (soft labels & synthetic data), PTQ vs. QAT quantization, and practical formats (FP8, INT8, AWQ, GPTQ, GGUF, QLoRA).",
+      html: String.raw`
+<h4>Why Compress Models?</h4>
+<p>
+  Frontier models are expensive to serve in production—burning GPU memory and slowing down per-token latency. Two complementary compression techniques solve this cleanly and stack well together: <strong>Knowledge Distillation</strong> shrinks <em>how many parameters</em> the model has (training a smaller model to mimic a large one), while <strong>Quantization</strong> shrinks <em>how many bits</em> each parameter uses (storing weights and/or activations in 8-bit or 4-bit formats instead of 16-bit floats).
+</p>
+
+<h4>1. Knowledge Distillation (Teacher → Student)</h4>
+<div class="prose-with-aside">
+  <div class="prose-main">
+    <p>
+      Instead of training a small <strong>Student</strong> network solely on hard ground-truth labels (like <code>[cat=1, dog=0, car=0]</code>), <strong>Knowledge Distillation</strong> (Hinton et al., 2015) uses a large pre-trained <strong>Teacher</strong> model's output probabilities—called <strong>soft labels</strong> (e.g., <code>[cat=0.80, dog=0.19, car=0.01]</code>). That subtle "<em>dark knowledge</em>" teaches the Student which classes look similar, giving far richer supervision per training example.
+    </p>
+    <p>
+      To reveal those relative probabilities clearly instead of letting the top class saturate near $1.0$, logits $z_i$ are divided by a <strong>Temperature $T &gt; 1$</strong> inside Softmax, and the Student minimizes a weighted mix of ground-truth Cross-Entropy and Teacher–Student KL divergence:
+      $$
+      p_i^{(T)} = \frac{e^{z_i / T}}{\sum_j e^{z_j / T}},
+      \qquad
+      \mathcal{L}_{\text{KD}} = (1 - \alpha)\,\mathcal{L}_{\text{CE}}(y, p_S) + \alpha\, T^2\, D_{\text{KL}}\!\left(p_T^{(T)} \,\|\, p_S^{(T)}\right).
+      $$
+      <em>(Multiplying by $T^2$ keeps gradient magnitudes balanced when temperature scaling shrinks logit gradients by $1/T^2$.)</em>
+    </p>
+    <ul>
+      <li><strong>Logit / Response Distillation:</strong> Match the Teacher's softened output probabilities directly (classic approach used by <em>DistilBERT</em>).</li>
+      <li><strong>Feature / Hidden-State Distillation:</strong> Align intermediate layer embeddings or attention maps when Teacher and Student have compatible shapes.</li>
+      <li><strong>Synthetic-Data / Sequence Distillation (Most Common for LLMs):</strong> Often you can't access a closed Teacher's logits at all—so you prompt a huge frontier model (or reasoning model) to generate high-quality answers and Chain-of-Thought explanations, then run standard <strong>SFT</strong> on a fast 7B–8B Student model.</li>
+    </ul>
+  </div>
+  <aside class="margin-aside">
+    <div class="margin-aside-title">Teacher–Student Distillation</div>
+    <svg viewBox="0 0 300 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Knowledge distillation teacher student soft labels flow">
+      <style>
+        .kd-b { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.3; rx: 6; }
+        .kd-a { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; rx: 6; }
+        .kd-hi { fill: var(--teal-soft); stroke: var(--teal); stroke-width: 1.4; rx: 6; }
+        .kd-t { font-family: var(--font-mono); font-size: 9.8px; fill: var(--ink); }
+        .kd-l { stroke: var(--ink-muted); stroke-width: 1.4; fill: none; }
+      </style>
+      <rect x="20" y="14" width="118" height="34" class="kd-a"/><text x="79" y="35" text-anchor="middle" class="kd-t">Teacher (Large)</text>
+      <rect x="162" y="14" width="118" height="34" class="kd-hi"/><text x="221" y="35" text-anchor="middle" class="kd-t">Student (Small)</text>
+      <rect x="20" y="70" width="118" height="30" class="kd-b"/><text x="79" y="89" text-anchor="middle" class="kd-t">Soft Probs (T &gt; 1)</text>
+      <rect x="162" y="70" width="118" height="30" class="kd-b"/><text x="221" y="89" text-anchor="middle" class="kd-t">Soft + Hard Probs</text>
+      <rect x="42" y="124" width="216" height="36" class="kd-b"/>
+      <text x="150" y="140" text-anchor="middle" class="kd-t">Distillation Loss =</text>
+      <text x="150" y="153" text-anchor="middle" class="kd-t">α·KL(Teacher∥Student) + (1−α)·CE</text>
+      <line x1="79" y1="48" x2="79" y2="70" class="kd-l"/>
+      <line x1="221" y1="48" x2="221" y2="70" class="kd-l"/>
+      <line x1="79" y1="100" x2="105" y2="124" class="kd-l"/>
+      <line x1="221" y1="100" x2="195" y2="124" class="kd-l"/>
+    </svg>
+    <div class="diagram-caption">Soft teacher probabilities transfer class relationships that one-hot labels throw away.</div>
+  </aside>
+</div>
+
+<h4>2. Quantization (Storing Weights &amp; Activations in Fewer Bits)</h4>
+<p>
+  Models normally train in 16-bit floats (<code>FP16</code> or <code>BF16</code>, 2 bytes per parameter). <strong>Quantization</strong> maps continuous weights onto compact integer grids (8-bit or 4-bit) using a simple linear affine rule with a <strong>scale factor $s$</strong> and optional <strong>zero-point offset $z$</strong>:
+  $$
+  q = \operatorname{round}\!\left(\frac{x}{s}\right) + z, \qquad \hat{x} = s\,(q - z).
+  $$
+  Why it helps LLMs especially: autoregressive decoding is <strong>memory-bandwidth bound</strong>—reading smaller 4-bit weights from GPU VRAM can speed up single-user token generation by $2\text{–}3\times$ while fitting a 70B model onto 1–2 GPUs!
+</p>
+<ul>
+  <li><strong>Granularity &amp; Symmetry:</strong> <em>Symmetric</em> quantization centers at $z = 0$ (fast integer math). Rather than using one scale for an entire tensor (<em>per-tensor</em>), production quantizers compute a separate scale <em>per output channel</em> or <em>per small weight block</em> (e.g., group size 64 or 128) so one large weight doesn't crush precision for the whole matrix.</li>
+  <li><strong>PTQ vs. QAT:</strong>
+    <ul>
+      <li><strong>PTQ (Post-Training Quantization):</strong> Compress an already-trained model using no data or a tiny ~128-sample calibration set. Fast (minutes) and standard for <strong>FP8, INT8, and 4-bit LLM serving</strong>.</li>
+      <li><strong>QAT (Quantization-Aware Training):</strong> Simulate rounding noise inside the forward pass during training/fine-tuning so weights adapt to low precision. Extra training cost, essential when pushing down to ultra-low 2–3 bit weights or small edge CNNs.</li>
+    </ul>
+  </li>
+</ul>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Precision / Format</th><th>Memory per Param</th><th>How It Works &amp; Where to Use It</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>FP16 / BF16</strong></td>
+        <td>2.0 bytes (16-bit)</td>
+        <td>Baseline training and lossless serving (a 7B model takes ~14 GB VRAM before KV cache).</td>
+      </tr>
+      <tr>
+        <td><strong>FP8</strong> (E4M3 / E5M2)</td>
+        <td>1.0 byte (8-bit)</td>
+        <td>Native hardware Tensor Core speedup on H100/Ada/Blackwell GPUs; nearly indistinguishable from BF16 accuracy for LLM serving.</td>
+      </tr>
+      <tr>
+        <td><strong>INT8</strong><br><span class="mono-dim">SmoothQuant / LLM.int8()</span></td>
+        <td>1.0 byte (8-bit)</td>
+        <td>Cuts weight memory $2\times$. Handles rare huge LLM activation outliers by either keeping outlier channels in FP16 (<code>LLM.int8()</code>) or smoothly rescaling outlier variance into weights (<code>SmoothQuant</code>).</td>
+      </tr>
+      <tr>
+        <td><strong>INT4</strong><br><span class="mono-dim">AWQ / GPTQ / GGUF</span></td>
+        <td>~0.5 bytes (4-bit)</td>
+        <td>Cuts VRAM ~$3.5\text{–}4\times$ (7B fits in ~4.5 GB). <strong>GPTQ</strong> sequentially quantizes weights and compensates rounding errors on remaining weights; <strong>AWQ</strong> protects the ~1% most important weight channels driven by large activations; <strong>GGUF</strong> (<code>Q4_K_M</code>) is the popular format for <code>llama.cpp</code> / CPU / Apple Silicon.</td>
+      </tr>
+      <tr>
+        <td><strong>QLoRA (NF4 + LoRA)</strong></td>
+        <td>~0.5 bytes base + 16-bit adapters</td>
+        <td>Freezes the base model in 4-bit NormalFloat (<strong>NF4</strong>, spaced for bell-curve weights) and trains tiny 16-bit LoRA adapters on top—letting you fine-tune a 65B/70B model on one 48 GB GPU.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p class="muted">
+  <strong>Rule of thumb:</strong> Quantize first (<strong>FP8</strong> or <strong>4-bit AWQ/GGUF</strong>) when you want fast VRAM/throughput savings with zero retraining. Use <strong>Distillation</strong> when even a quantized large model has too many sequential layers or latency for your budget—or stack both (distill a 70B teacher into an 8B student, then serve the 8B student in FP8 or INT4!).
+</p>
 
 <div class="callout insight">
   <div class="callout-title">Key Papers &amp; References</div>
   <ul>
-    <li>Vaswani et al. (2017), <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener noreferrer">Attention Is All You Need</a> · Hu et al. (2021), <a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener noreferrer">LoRA</a></li>
-    <li>Lewis et al. (2020), <a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener noreferrer">RAG</a> · Ouyang et al. (2022), <a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">InstructGPT (SFT + RLHF)</a> · Rafailov et al. (2023), <a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener noreferrer">DPO</a></li>
-    <li>Ho et al. (2020), <a href="https://arxiv.org/abs/2006.11239" target="_blank" rel="noopener noreferrer">DDPM</a> · Rombach et al. (2022), <a href="https://arxiv.org/abs/2112.10752" target="_blank" rel="noopener noreferrer">Latent Diffusion</a> · Lipman et al. (2022), <a href="https://arxiv.org/abs/2210.02747" target="_blank" rel="noopener noreferrer">Flow Matching</a></li>
-    <li><em>Full RoPE matrix proofs, Tweedie score theory &amp; KV cache byte math:</em> <a href="advanced.html#transformer-deep-dive">Advanced Math &amp; Theory → Module 05</a></li>
+    <li>Vaswani et al. (2017), <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener noreferrer">Attention Is All You Need</a> · Hu et al. (2021), <a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener noreferrer">LoRA</a> · Lewis et al. (2020), <a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener noreferrer">RAG</a></li>
+    <li>Ouyang et al. (2022), <a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener noreferrer">InstructGPT</a> · Rafailov et al. (2023), <a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener noreferrer">DPO</a> · Ho et al. (2020), <a href="https://arxiv.org/abs/2006.11239" target="_blank" rel="noopener noreferrer">DDPM</a> · Lipman et al. (2022), <a href="https://arxiv.org/abs/2210.02747" target="_blank" rel="noopener noreferrer">Flow Matching</a></li>
+    <li>Hinton et al. (2015), <a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener noreferrer">Distilling the Knowledge in a Neural Network</a> · Xiao et al. (2022), <a href="https://arxiv.org/abs/2211.10438" target="_blank" rel="noopener noreferrer">SmoothQuant</a></li>
+    <li>Frantar et al. (2022), <a href="https://arxiv.org/abs/2210.17323" target="_blank" rel="noopener noreferrer">GPTQ</a> · Lin et al. (2023), <a href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener noreferrer">AWQ</a> · Dettmers et al. (2023), <a href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener noreferrer">QLoRA</a></li>
+    <li><em>Full high-temperature KL-to-MSE proof, SQNR math &amp; Hessian GPTQ update:</em> <a href="advanced.html#distillation-quantization">Advanced Math &amp; Theory → Module 05</a></li>
   </ul>
 </div>
 `

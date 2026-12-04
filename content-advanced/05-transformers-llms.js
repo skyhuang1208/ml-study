@@ -4,8 +4,8 @@ window.ML_MODULES.push({
   id: "transformers-llms",
   number: "05",
   title: "Transformers, Large Language Models & Diffusion / Flow Matching",
-  subtitle: "Attention variance scaling, RoPE geometry, KV-cache bottlenecks, FlashAttention, post-training alignment, score-based diffusion, CFG, and Rectified Flow.",
-  readingTime: "44 min",
+  subtitle: "Attention variance scaling, RoPE geometry, KV-cache bottlenecks, FlashAttention, post-training alignment, score-based diffusion, Rectified Flow, and Distillation & Quantization theory.",
+  readingTime: "52 min",
   sections: [
     {
       id: "transformer-deep-dive",
@@ -196,14 +196,74 @@ window.ML_MODULES.push({
 </p>
 
 <div class="interactive-lab" data-lab="diffusion-flow"></div>
+`
+    },
+    {
+      id: "distillation-quantization",
+      title: "5.4 Model Compression: Knowledge Distillation & Quantization Theory",
+      summary: "High-temperature KL-to-MSE logit matching proof, uniform quantization noise variance & 6.02 dB/bit SQNR, Straight-Through Estimator for QAT, and Hessian-weighted GPTQ / SmoothQuant / AWQ formulations.",
+      html: String.raw`
+<p>
+  Deploying frontier foundation models under strict latency and memory envelopes combines two orthogonal compression axes: <strong>Knowledge Distillation</strong> transfers dark-knowledge structure from a high-capacity Teacher $f_T$ into a smaller Student $f_S$, while <strong>Quantization</strong> reduces operand bitwidth $b$ to shrink HBM bandwidth traffic and exploit low-precision tensor cores.
+</p>
+
+<h4>1. Knowledge Distillation &amp; High-Temperature Logit Matching</h4>
+<p>
+  Given Teacher logits $z_T \in \mathbb{R}^K$ and Student logits $z_S \in \mathbb{R}^K$, define temperature-scaled probabilities $p_i^{(T)} = \frac{\exp(z_i / T)}{\sum_{j=1}^K \exp(z_j / T)}$ for $T \ge 1$. The standard Hinton et al. (2015) objective blends hard-label Cross-Entropy with $T^2$-rescaled KL divergence:
+  $$
+  \mathcal{L}_{\text{KD}} = (1 - \alpha)\,\mathcal{L}_{\text{CE}}(y, p_S^{(1)}) + \alpha\, T^2\, D_{\text{KL}}\!\left(p_T^{(T)} \,\|\, p_S^{(T)}\right).
+  $$
+</p>
+
+<div class="callout derivation">
+  <div class="callout-title">Derivation · High-Temperature Limit Recovers Logit MSE Matching</div>
+  <p>Differentiating the cross-entropy/KL term with respect to Student logit $z_{S,i}$ yields:</p>
+  $$
+  \frac{\partial D_{\text{KL}}(p_T^{(T)} \| p_S^{(T)})}{\partial z_{S,i}} = \frac{1}{T}\left(p_{S,i}^{(T)} - p_{T,i}^{(T)}\right) = \frac{1}{T}\left(\frac{e^{z_{S,i}/T}}{\sum_j e^{z_{S,j}/T}} - \frac{e^{z_{T,i}/T}}{\sum_j e^{z_{T,j}/T}}\right).
+  $$
+  <p>For $T \gg \|z\|_\infty$, first-order Taylor expansion $e^{z_i/T} \approx 1 + \frac{z_i}{T}$ gives $\sum_{j=1}^K e^{z_j/T} \approx K + \frac{1}{T}\sum_j z_j$. Under zero-centered logits ($\sum_j z_{S,j} = \sum_j z_{T,j} = 0$), the gradient simplifies asymptotically to:</p>
+  $$
+  \frac{\partial D_{\text{KL}}}{\partial z_{S,i}} \approx \frac{1}{T}\left(\frac{1 + z_{S,i}/T}{K} - \frac{1 + z_{T,i}/T}{K}\right) = \frac{1}{K\,T^2}\left(z_{S,i} - z_{T,i}\right).
+  $$
+  <p><strong>Key consequences:</strong> (1) Multiplying KL loss by $T^2$ keeps gradient magnitude invariant as $T$ increases; (2) in the high-$T$ limit, temperature-scaled KL distillation is mathematically identical to $\ell_2$ regression in logit space, explaining why soft targets pass full negative-logit similarity geometry rather than only $\arg\max$ decisions.</p>
+</div>
+
+<p>
+  For modern LLMs without accessible teacher logits (or differing tokenizers), <em>sequence-level distillation</em> draws teacher completions $\tilde{y} \sim p_T(\cdot \mid x)$—minimizing $\mathbb{E}_{x,\,\tilde{y}\sim p_T}[-\log p_S(\tilde{y} \mid x)]$, which corresponds to mode-covering forward KL over the autoregressive sequence manifold.
+</p>
+
+<h4>2. Uniform Affine Quantization Error &amp; SQNR</h4>
+<p>
+  Uniform $b$-bit affine quantization partitions $[x_{\min}, x_{\max}]$ with step size $s = \frac{x_{\max} - x_{\min}}{2^b - 1}$ and integer zero-point $z = \operatorname{round}(-x_{\min}/s)$:
+  $$
+  q = \operatorname{clip}\!\left(\operatorname{round}\!\left(\frac{x}{s}\right) + z,\; 0,\; 2^b - 1\right), \qquad \hat{x} = s\,(q - z).
+  $$
+  Within the unsaturated interior, the rounding error $e = \hat{x} - x$ is approximately distributed as $e \sim \operatorname{Unif}(-s/2,\, s/2)$, yielding quantization noise variance $\sigma_e^2 = \int_{-s/2}^{s/2} \frac{e^2}{s}\,de = \frac{s^2}{12}$. Since $s = \Delta / (2^b - 1)$ for dynamic range $\Delta = x_{\max} - x_{\min}$, the <strong>Signal-to-Quantization-Noise Ratio (SQNR)</strong> obeys the classic $6\text{ dB/bit}$ law:
+  $$
+  \text{SQNR}_{\text{dB}} = 10 \log_{10}\!\left(\frac{\mathbb{E}[x^2]}{\sigma_e^2}\right) \approx 20\log_{10}(2^b - 1) + 10\log_{10}\!\left(\frac{12\,\mathbb{E}[x^2]}{\Delta^2}\right) \approx 6.02\, b + c\text{ dB}.
+  $$
+  Hence every saved bit reduces SQNR by ~6 dB, and outliers inflating $\Delta$ collapse effective bit resolution—explaining why per-channel and fine-grained group-wise ($g=64\text{ or }128$) scales are vital at 4 bits.
+</p>
+
+<h4>3. QAT Straight-Through Estimator (STE) &amp; Modern LLM PTQ</h4>
+<ul>
+  <li><strong>QAT via STE &amp; LSQ:</strong> Because $\frac{\partial}{\partial u}\operatorname{round}(u) = 0$ almost everywhere, Quantization-Aware Training replaces the rounding Jacobian inside backpropagation with the identity over the unclipped interval (the <strong>Straight-Through Estimator</strong>): $\frac{\partial \hat{x}}{\partial x} \approx \mathbf{1}_{x \in [x_{\min}, x_{\max}]}$, while jointly learning step size $s$ (Learned Step Size Quantization, LSQ).</li>
+  <li><strong>GPTQ (Hessian-Weighted Output Reconstruction):</strong> Formulates layer-wise PTQ over calibration activations $X \in \mathbb{R}^{d_{\text{in}} \times N}$ as $\arg\min_{\hat{W}} \|W X - \hat{W} X\|_F^2$. Each row decouples with exact quadratic Hessian $H = 2XX^\top$. When quantizing column $q$, GPTQ updates unquantized weights $F$ via Cholesky inverse $H^{-1}$ to cancel rounding error:
+    $$
+    \delta_F = -\frac{w_q - \operatorname{quant}(w_q)}{[H^{-1}]_{qq}} \left(H^{-1}\right)_{F, q}.
+    $$
+  </li>
+  <li><strong>SmoothQuant (Activation-to-Weight Outlier Migration):</strong> Transformer activations exhibit systematic channel-wise outliers ($100\times$ median) that break INT8 activation quantization. SmoothQuant inserts mathematically equivalent diagonal scaling $Y = (X \operatorname{diag}(s)^{-1})(\operatorname{diag}(s) W)$ with migration factor $s_j = \frac{\max(|X_j|)^\alpha}{\max(|W_j|)^{1-\alpha}}$ ($\alpha \approx 0.5$), shifting quantization difficulty into smoother weights.</li>
+  <li><strong>AWQ (Activation-Aware Weight Quantization):</strong> Observes that protecting just the top $\sim 1\%$ salient weight channels (those multiplying the largest input activation magnitudes $\|X_j\|$) via per-channel scaling preserves 4-bit LLM perplexity without overfitting to small calibration sets or requiring backprop.</li>
+</ul>
 
 <div class="callout insight">
   <div class="callout-title">Key Papers &amp; References</div>
   <ul>
     <li>Vaswani et al. (2017), <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener noreferrer">Attention Is All You Need</a>; Dao (2023), <a href="https://arxiv.org/abs/2307.08691" target="_blank" rel="noopener noreferrer">FlashAttention-2</a></li>
-    <li>Hoffmann et al. (2022), <a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Training Compute-Optimal LLMs (Chinchilla)</a></li>
-    <li>Rafailov et al. (2023), <a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener noreferrer">Direct Preference Optimization (DPO)</a></li>
-    <li>Ho et al. (2020), <a href="https://arxiv.org/abs/2006.11239" target="_blank" rel="noopener noreferrer">DDPM</a>; Lipman et al. (2022), <a href="https://arxiv.org/abs/2210.02747" target="_blank" rel="noopener noreferrer">Flow Matching for Generative Modeling</a></li>
+    <li>Hoffmann et al. (2022), <a href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">Chinchilla</a>; Rafailov et al. (2023), <a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener noreferrer">DPO</a>; Ho et al. (2020), <a href="https://arxiv.org/abs/2006.11239" target="_blank" rel="noopener noreferrer">DDPM</a>; Lipman et al. (2022), <a href="https://arxiv.org/abs/2210.02747" target="_blank" rel="noopener noreferrer">Flow Matching</a></li>
+    <li>Hinton et al. (2015), <a href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener noreferrer">Distilling the Knowledge in a Neural Network</a>; Xiao et al. (2022), <a href="https://arxiv.org/abs/2211.10438" target="_blank" rel="noopener noreferrer">SmoothQuant</a></li>
+    <li>Frantar et al. (2022), <a href="https://arxiv.org/abs/2210.17323" target="_blank" rel="noopener noreferrer">GPTQ</a>; Lin et al. (2023), <a href="https://arxiv.org/abs/2306.00978" target="_blank" rel="noopener noreferrer">AWQ</a>; Dettmers et al. (2023), <a href="https://arxiv.org/abs/2305.14314" target="_blank" rel="noopener noreferrer">QLoRA</a></li>
   </ul>
 </div>
 `
